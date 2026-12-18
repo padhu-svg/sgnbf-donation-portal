@@ -134,6 +134,27 @@ def test_donation_requires_declaration():
     assert response.status_code == 422
 
 
+def test_donation_can_be_created_without_birth_year():
+    funds = client.get("/api/funds").json()
+    category = next(item for item in client.get("/api/categories").json() if item["name_en"] == "Regular")
+    mobile = "9" + str(random.randint(100000000, 999999999))
+    response = client.post("/api/donations", json={
+        "donor": {"full_name": "No Birth Year Donor", "mobile": mobile},
+        "fund_id": funds[0]["id"],
+        "category_id": category["id"],
+        "amount": "365",
+        "declaration_accepted": True,
+    })
+    assert response.status_code == 201
+    donation_id = response.json()["id"]
+    try:
+        with SessionLocal() as db:
+            donation = db.scalar(select(Donation).where(Donation.public_id == donation_id))
+            assert donation.donor.birth_year is None
+    finally:
+        cleanup_donation(donation_id)
+
+
 def test_admin_login_and_protected_dashboard():
     token = admin_token()
     assert client.get("/api/admin/dashboard").status_code == 401

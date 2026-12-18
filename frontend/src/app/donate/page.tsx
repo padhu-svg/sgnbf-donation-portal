@@ -25,7 +25,6 @@ type DonorDetails = {
   full_name: string;
   guardian_name: string;
   mobile: string;
-  birth_year: string;
   pin_code: string;
   city: string;
   address: string;
@@ -36,7 +35,6 @@ export default function DonatePage() {
   const kn = language === "kn";
   const t = kn ? {
     steps: ["ನಿಧಿ", "ವಿವರಗಳು", "ಮೊತ್ತ", "ಘೋಷಣೆ", "ಪಾವತಿ"],
-    step: "ಹಂತ",
     selectFund: "ದೇಣಿಗೆ ನಿಧಿ ಆಯ್ಕೆಮಾಡಿ",
     corpusDescription: "ಶಾಶ್ವತ ದತ್ತಿ ಮೂಲನಿಧಿಗೆ ನೀಡುವ ಕೊಡುಗೆ.",
     donorDetails: "ದಾನಿಗಳ ವಿವರಗಳು",
@@ -45,7 +43,6 @@ export default function DonatePage() {
     guardian: "ತಂದೆ / ಪತಿಯ ಹೆಸರು",
     mobile: "ವಾಟ್ಸಾಪ್ / ಮೊಬೈಲ್ ಸಂಖ್ಯೆ *",
     mobilePlaceholder: "10 ಅಂಕಿಯ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ",
-    birthYear: "ಜನನ ವರ್ಷ *",
     pin: "ಪಿನ್ ಕೋಡ್",
     city: "ನಗರ",
     address: "ವಿಳಾಸ",
@@ -86,9 +83,8 @@ export default function DonatePage() {
     copyError: "ಉಲ್ಲೇಖ ಸಂಖ್ಯೆಯನ್ನು ಕೈಯಾರೆ ಆಯ್ಕೆಮಾಡಿ ನಕಲಿಸಿ.",
     fullNameRequired: "ದಯವಿಟ್ಟು ಪೂರ್ಣ ಹೆಸರು ನಮೂದಿಸಿ.",
     invalidMobile: "ಮಾನ್ಯವಾದ 10 ಅಂಕಿಯ ಭಾರತೀಯ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ನಮೂದಿಸಿ.",
-    birthYearRequired: "ದಯವಿಟ್ಟು ಜನನ ವರ್ಷ ನಮೂದಿಸಿ.",
-    invalidBirthYear: "ಮಾನ್ಯವಾದ ಜನನ ವರ್ಷ ನಮೂದಿಸಿ.",
     invalidPin: "ಪಿನ್ ಕೋಡ್ ನಿಖರವಾಗಿ 6 ಅಂಕಿಗಳಿರಬೇಕು.",
+    mobilePaymentTip: "ಈ ಫೋನ್‌ನಲ್ಲೇ ಪಾವತಿಸುತ್ತಿದ್ದೀರಾ? QR ಸ್ಕ್ಯಾನ್ ಮಾಡುವ ಬದಲು “UPI ಆ್ಯಪ್ ತೆರೆಯಿರಿ” ಆಯ್ಕೆಮಾಡಿ. ಪಾವತಿದಾರರನ್ನು ಪರಿಶೀಲಿಸಿ, ₹AMOUNT ನಮೂದಿಸಿ, ಪಾವತಿ ಪೂರ್ಣಗೊಳಿಸಿ, ನಂತರ UTR ಸಲ್ಲಿಸಲು ಈ ಪುಟಕ್ಕೆ ಮರಳಿ.",
     errors: {
       "Amount is below the selected category minimum": "ಆಯ್ಕೆ ಮಾಡಿದ ವರ್ಗದ ಕನಿಷ್ಠ ಮೊತ್ತಕ್ಕಿಂತ ಕಡಿಮೆ ಇದೆ.",
       "Enter a valid 10-digit Indian mobile number": "ಮಾನ್ಯವಾದ 10 ಅಂಕಿಯ ಭಾರತೀಯ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ನಮೂದಿಸಿ.",
@@ -97,7 +93,6 @@ export default function DonatePage() {
     },
   } : {
     steps: ["Fund", "Details", "Amount", "Declaration", "Payment"],
-    step: "Step",
     selectFund: "Select donation fund",
     corpusDescription: "Contributions towards the permanent charitable corpus.",
     donorDetails: "Donor details",
@@ -106,7 +101,6 @@ export default function DonatePage() {
     guardian: "Father's / Husband's name",
     mobile: "WhatsApp / Mobile number *",
     mobilePlaceholder: "10-digit mobile number",
-    birthYear: "Birth year *",
     pin: "PIN code",
     city: "City",
     address: "Address",
@@ -147,9 +141,8 @@ export default function DonatePage() {
     copyError: "Select and copy the donation reference manually.",
     fullNameRequired: "Please enter your full name.",
     invalidMobile: "Enter a valid 10-digit Indian mobile number.",
-    birthYearRequired: "Please enter your birth year.",
-    invalidBirthYear: "Enter a valid birth year.",
     invalidPin: "PIN code must contain exactly 6 digits.",
+    mobilePaymentTip: "Paying on this phone? Tap “Open UPI app” instead of scanning the QR. Verify the payee, enter ₹AMOUNT, complete payment, then return here to submit your UTR.",
     errors: {
       "Amount is below the selected category minimum": "The amount is below the selected category minimum.",
       "Enter a valid 10-digit Indian mobile number": "Enter a valid 10-digit Indian mobile number.",
@@ -166,7 +159,6 @@ export default function DonatePage() {
     full_name: "",
     guardian_name: "",
     mobile: "",
-    birth_year: "",
     pin_code: "",
     city: "",
     address: "",
@@ -178,6 +170,11 @@ export default function DonatePage() {
 
   function updateDonor(field: keyof DonorDetails, value: string) {
     setDonor((current) => ({ ...current, [field]: value }));
+  }
+
+  function progressLabel(stepNumber: number) {
+    const label = t.steps[stepNumber - 1];
+    return kn ? `ಹಂತ ${stepNumber} / 5 · ${label}` : `Step ${stepNumber} of 5 · ${label}`;
   }
 
   async function createDonation() {
@@ -206,7 +203,6 @@ export default function DonatePage() {
         body: JSON.stringify({
           donor: {
             ...donor,
-            birth_year: Number(donor.birth_year),
             guardian_name: donor.guardian_name || null,
             pin_code: donor.pin_code || null,
             city: donor.city || null,
@@ -275,10 +271,10 @@ export default function DonatePage() {
       <SiteHeader />
       <main className="bg-[#f7f4fb] py-10">
         <div className="container-shell">
-          <div className="mb-8 flex items-center justify-center gap-2 overflow-x-auto">
+          <div role="list" aria-label={kn ? "ದೇಣಿಗೆ ಪ್ರಗತಿ" : "Donation progress"} className="mb-8 flex items-center justify-center gap-2 overflow-x-auto">
             {t.steps.map((label, index) => (
-              <div key={label} className="flex items-center gap-2">
-                <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-xs font-bold ${step >= index + 1 ? "bg-[#32115e] text-[#f5c928]" : "bg-white text-[#817688]"}`}>{index + 1}</span>
+              <div key={label} role="listitem" className="flex shrink-0 items-center gap-2">
+                <span aria-label={kn ? `${label}, ${index + 1} / 5` : `Step ${index + 1}: ${label}`} aria-current={step === index + 1 ? "step" : undefined} className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-xs font-bold ${step >= index + 1 ? "bg-[#32115e] text-[#f5c928]" : "bg-white text-[#817688]"}`}>{index + 1}</span>
                 <span className="hidden text-xs font-semibold text-[#554a61] sm:block">{label}</span>
                 {index < 4 && <ChevronRight size={15} className="text-[#b4abb8]" />}
               </div>
@@ -288,7 +284,7 @@ export default function DonatePage() {
           <div className="mx-auto max-w-5xl overflow-hidden rounded-xl border border-[#32115e]/10 bg-white card-shadow">
             {step === 1 && (
               <section className="p-6 sm:p-10">
-                <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#087bc1]">{t.step} 1</p>
+                <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#087bc1]">{progressLabel(1)}</p>
                 <h1 className={`${kn ? "kannada" : ""} mt-2 text-2xl font-bold text-[#32115e]`}>{t.selectFund}</h1>
                 <button onClick={next} className="mt-7 flex w-full items-start gap-4 rounded-lg border-2 border-[#f5c928] p-5 text-left">
                   <div className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[#32115e] text-[#f5c928]"><Landmark /></div>
@@ -302,21 +298,18 @@ export default function DonatePage() {
 
             {step === 2 && (
               <section className="p-6 sm:p-10">
-                <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#087bc1]">{t.step} 2</p>
+                <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#087bc1]">{progressLabel(2)}</p>
                 <h1 className={`${kn ? "kannada" : ""} mt-2 text-2xl font-bold text-[#32115e]`}>{t.donorDetails}</h1>
                 <form className="mt-7 grid gap-5 md:grid-cols-2" noValidate onSubmit={(event) => {
                   event.preventDefault();
                   if (!donor.full_name.trim()) setError(t.fullNameRequired);
                   else if (!/^[6-9]\d{9}$/.test(donor.mobile)) setError(t.invalidMobile);
-                  else if (!donor.birth_year) setError(t.birthYearRequired);
-                  else if (Number(donor.birth_year) < 1900 || Number(donor.birth_year) > new Date().getFullYear()) setError(t.invalidBirthYear);
                   else if (donor.pin_code && !/^\d{6}$/.test(donor.pin_code)) setError(t.invalidPin);
                   else { setError(""); next(); }
                 }}>
                   <Field label={t.fullName} language={language} required maxLength={40} value={donor.full_name} onChange={(event) => updateDonor("full_name", event.target.value)} placeholder={t.namePlaceholder} />
                   <Field label={t.guardian} language={language} maxLength={40} value={donor.guardian_name} onChange={(event) => updateDonor("guardian_name", event.target.value)} placeholder={t.optional} />
                   <Field label={t.mobile} language={language} required type="tel" pattern="[6-9][0-9]{9}" value={donor.mobile} onChange={(event) => updateDonor("mobile", event.target.value)} placeholder={t.mobilePlaceholder} />
-                  <Field label={t.birthYear} language={language} required type="number" min="1900" max={new Date().getFullYear()} value={donor.birth_year} onChange={(event) => updateDonor("birth_year", event.target.value)} placeholder="YYYY" />
                   <Field label={t.pin} language={language} pattern="[0-9]{6}" value={donor.pin_code} onChange={(event) => updateDonor("pin_code", event.target.value)} placeholder={kn ? "6 ಅಂಕಿಯ ಪಿನ್ ಕೋಡ್" : "6-digit PIN"} />
                   <Field label={t.city} language={language} value={donor.city} onChange={(event) => updateDonor("city", event.target.value)} placeholder={t.city} />
                   <div className="md:col-span-2">
@@ -331,7 +324,7 @@ export default function DonatePage() {
 
             {step === 3 && (
               <section className="p-6 sm:p-10">
-                <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#087bc1]">{t.step} 3</p>
+                <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#087bc1]">{progressLabel(3)}</p>
                 <h1 className={`${kn ? "kannada" : ""} mt-2 text-2xl font-bold text-[#32115e]`}>{t.chooseAmount}</h1>
                 <div className="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   {categories.map(([name, nameKn, minimum, description, descriptionKn]) => (
@@ -348,7 +341,7 @@ export default function DonatePage() {
 
             {step === 4 && (
               <section className="p-6 sm:p-10">
-                <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#087bc1]">{t.step} 4</p>
+                <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#087bc1]">{progressLabel(4)}</p>
                 <h1 className={`${kn ? "kannada" : ""} mt-2 text-2xl font-bold text-[#32115e]`}>{t.declaration}</h1>
                 <div className="mt-7 rounded-lg border border-[#32115e]/10 bg-[#faf9fc] p-6">
                   <p className={`${kn ? "kannada" : ""} leading-8 text-[#554a61]`}>{t.declarationText}</p>
@@ -367,7 +360,7 @@ export default function DonatePage() {
 
             {step === 5 && !submitted && (
               <section className="p-6 sm:p-10">
-                <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#087bc1]">{t.step} 5 · {kn ? "ಕರ್ನಾಟಕ ಬ್ಯಾಂಕ್" : "Karnataka Bank"}</p>
+                <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#087bc1]">{progressLabel(5)} · {kn ? "ಕರ್ನಾಟಕ ಬ್ಯಾಂಕ್" : "Karnataka Bank"}</p>
                 <h1 className={`${kn ? "kannada" : ""} mt-2 text-2xl font-bold text-[#32115e]`}>{Number(amount) > 100000 ? t.bankTransfer : t.payUpi}</h1>
                 <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-[#f7f4fb] p-4">
                   <div><p className={`${kn ? "kannada" : ""} text-xs text-[#817688]`}>{t.donationRef}</p><p className="mt-1 font-bold text-[#32115e]">{donationId}</p></div>
@@ -392,6 +385,7 @@ export default function DonatePage() {
                       </div>
                       <p className="mt-3 text-sm font-semibold text-[#32115e]">{kn ? "ಕರ್ನಾಟಕ ಬ್ಯಾಂಕ್ · UPI" : "Karnataka Bank · UPI"}</p>
                       <a href="upi://pay?pa=sgnbft%40kbl&pn=sri%20guru%20narasimha%20billion%20foundation%20trust&mc=8398&cu=INR" className={`mt-3 inline-flex h-11 items-center gap-2 rounded-md bg-[#087bc1] px-5 text-sm font-bold text-white ${kn ? "kannada" : ""}`}><Smartphone size={17} /> {kn ? "UPI ಆ್ಯಪ್ ತೆರೆಯಿರಿ" : "Open UPI app"}</a>
+                      <p className={`mt-3 text-left text-xs leading-5 text-[#817688] lg:hidden ${kn ? "kannada" : ""}`}>{t.mobilePaymentTip.replace("AMOUNT", `₹${Number(amount).toLocaleString("en-IN")}`)}</p>
                     </> : <div className="mx-auto max-w-sm rounded-lg border border-[#f5c928] bg-[#fffdf1] p-7 text-left"><p className={`${kn ? "kannada" : ""} font-bold text-[#32115e]`}>{t.bankTransferRequired}</p><p className={`${kn ? "kannada" : ""} mt-2 text-sm leading-6 text-[#716777]`}>{t.contactTreasurer}</p></div>}
                   </div>
                 </div>

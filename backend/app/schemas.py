@@ -12,7 +12,7 @@ class DonorCreate(BaseModel):
     city: str | None = None
     state: str | None = None
     mobile: str
-    birth_year: int = Field(ge=1900)
+    birth_year: int | None = Field(default=None, ge=1900)
     pan: str | None = None
     remarks: str | None = None
 
@@ -40,8 +40,8 @@ class DonorCreate(BaseModel):
 
     @field_validator("birth_year")
     @classmethod
-    def validate_birth_year(cls, value: int) -> int:
-        if value > date.today().year:
+    def validate_birth_year(cls, value: int | None) -> int | None:
+        if value is not None and value > date.today().year:
             raise ValueError("Birth year cannot be in the future")
         return value
 

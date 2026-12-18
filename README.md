@@ -113,6 +113,7 @@ Configure managed database backups and test restores, restrict database network 
 - Admin login is limited to five attempts per minute per source IP.
 - Production requires an explicit PostgreSQL URL, strong secrets, and HTTPS CORS origins.
 - Use only verified KBL credit records to approve UPI donations. The static QR does not send payment notifications to the portal.
+- Donation intake does not request birth year; previously recorded values are preserved but not used in verification.
 - No bank login credentials, UPI PINs, or OTPs belong in this application.
 
 ## Admin panel

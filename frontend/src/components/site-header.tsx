@@ -43,18 +43,18 @@ export function SiteHeader() {
             <HeartHandshake size={18}/> {language === "kn" ? "ದೇಣಿಗೆ" : "Donate"}
           </Link>
         </nav>
-        <button className="text-[#32115e] lg:hidden" aria-label="Open menu" onClick={() => setOpen(!open)}>
+        <button className="text-[#32115e] lg:hidden" aria-label={open
+          ? language === "kn" ? "ಮೆನು ಮುಚ್ಚಿ" : "Close menu"
+          : language === "kn" ? "ಮೆನು ತೆರೆಯಿರಿ" : "Open menu"} aria-expanded={open} aria-controls="mobile-navigation" onClick={() => setOpen(!open)}>
           {open ? <X/> : <Menu/>}
         </button>
       </div>
-      {open && (
-        <nav className="border-t border-[#32115e]/10 bg-white px-5 py-5 lg:hidden">
-          <div className="flex flex-col gap-4">
-            {nav.map(([label, href]) => <a key={href} href={href} onClick={() => setOpen(false)} className="font-semibold text-[#32115e]">{label}</a>)}
-            <Link href="/donate" className="rounded-md bg-[#f5c928] px-5 py-3 text-center font-bold text-[#32115e]">{language === "kn" ? "ದೇಣಿಗೆ ನೀಡಿ" : "Donate Now"}</Link>
-          </div>
-        </nav>
-      )}
+      <nav id="mobile-navigation" hidden={!open} className="border-t border-[#32115e]/10 bg-white px-5 py-5 lg:hidden">
+        <div className="flex flex-col gap-4">
+          {nav.map(([label, href]) => <a key={href} href={href} onClick={() => setOpen(false)} className="font-semibold text-[#32115e]">{label}</a>)}
+          <Link href="/donate" onClick={() => setOpen(false)} className="rounded-md bg-[#f5c928] px-5 py-3 text-center font-bold text-[#32115e]">{language === "kn" ? "ದೇಣಿಗೆ ನೀಡಿ" : "Donate Now"}</Link>
+        </div>
+      </nav>
     </header>
   );
 }
