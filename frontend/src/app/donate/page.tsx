@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, ChevronRight, Copy, Landmark, LockKeyhole, Smartphone } from "lucide-react";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
@@ -28,6 +28,11 @@ type DonorDetails = {
   pin_code: string;
   city: string;
   address: string;
+};
+
+type DonationReferences = {
+  fundId: string;
+  categoryId: string;
 };
 
 export default function DonatePage() {
@@ -167,9 +172,63 @@ export default function DonatePage() {
   const [submitted, setSubmitted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const donationReferencesRequest = useRef<Promise<DonationReferences> | null>(null);
+  const stepPanelRef = useRef<HTMLDivElement>(null);
+  const previousStepRef = useRef(step);
+
+  useEffect(() => {
+    if (previousStepRef.current === step) return;
+    previousStepRef.current = step;
+    const heading = stepPanelRef.current?.querySelector("h1");
+    heading?.focus({ preventScroll: true });
+    stepPanelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [step]);
 
   function updateDonor(field: keyof DonorDetails, value: string) {
     setDonor((current) => ({ ...current, [field]: value }));
+  }
+
+  function loadDonationReferences() {
+    const currentRequest = donationReferencesRequest.current;
+    if (currentRequest) return currentRequest;
+
+    const request = (async () => {
+      let fundsResponse: Response;
+      let categoriesResponse: Response;
+      try {
+        [fundsResponse, categoriesResponse] = await Promise.all([
+          fetch(`${apiBase}/api/funds`),
+          fetch(`${apiBase}/api/categories`),
+        ]);
+      } catch (reason) {
+        if (reason instanceof TypeError) throw new Error(t.donationError);
+        throw reason;
+      }
+      if (!fundsResponse.ok || !categoriesResponse.ok) {
+        throw new Error(t.donationError);
+      }
+
+      const [funds, availableCategories]: [
+        { id: string }[],
+        { id: string; name_en: string }[],
+      ] = await Promise.all([fundsResponse.json(), categoriesResponse.json()]);
+      const fund = funds[0];
+      const selectedCategory = availableCategories.find((item) => item.name_en === category);
+      if (!fund || !selectedCategory) {
+        throw new Error(kn ? "ದೇಣಿಗೆ ನಿಧಿ ಅಥವಾ ವರ್ಗವನ್ನು ಹೊಂದಿಸಿಲ್ಲ. ಟ್ರಸ್ಟ್ ಅನ್ನು ಸಂಪರ್ಕಿಸಿ." : "The donation fund or category is not configured. Please contact the Trust.");
+      }
+
+      return { fundId: fund.id, categoryId: selectedCategory.id };
+    })();
+
+    const trackedRequest = request.catch((reason: unknown) => {
+      if (donationReferencesRequest.current === trackedRequest) {
+        donationReferencesRequest.current = null;
+      }
+      throw reason;
+    });
+    donationReferencesRequest.current = trackedRequest;
+    return trackedRequest;
   }
 
   function progressLabel(stepNumber: number) {
@@ -181,21 +240,7 @@ export default function DonatePage() {
     setError("");
     setBusy(true);
     try {
-      const [fundsResponse, categoriesResponse] = await Promise.all([
-        fetch(`${apiBase}/api/funds`),
-        fetch(`${apiBase}/api/categories`),
-      ]);
-      if (!fundsResponse.ok || !categoriesResponse.ok) {
-        throw new Error(t.donationError);
-      }
-
-      const funds: { id: string }[] = await fundsResponse.json();
-      const availableCategories: { id: string; name_en: string }[] = await categoriesResponse.json();
-      const fund = funds[0];
-      const selectedCategory = availableCategories.find((item) => item.name_en === category);
-      if (!fund || !selectedCategory) {
-        throw new Error(kn ? "ದೇಣಿಗೆ ನಿಧಿ ಅಥವಾ ವರ್ಗವನ್ನು ಹೊಂದಿಸಿಲ್ಲ. ಟ್ರಸ್ಟ್ ಅನ್ನು ಸಂಪರ್ಕಿಸಿ." : "The donation fund or category is not configured. Please contact the Trust.");
-      }
+      const references = await loadDonationReferences();
 
       const response = await fetch(`${apiBase}/api/donations`, {
         method: "POST",
@@ -208,8 +253,8 @@ export default function DonatePage() {
             city: donor.city || null,
             address: donor.address || null,
           },
-          fund_id: fund.id,
-          category_id: selectedCategory.id,
+          fund_id: references.fundId,
+          category_id: references.categoryId,
           amount,
           declaration_accepted: accepted,
         }),
@@ -263,6 +308,11 @@ export default function DonatePage() {
   }
 
   function next() {
+    if (step === 3) {
+      void loadDonationReferences().catch((reason: unknown) => {
+        setError(reason instanceof Error ? reason.message : t.donationError);
+      });
+    }
     setStep((value) => Math.min(5, value + 1));
   }
 
@@ -281,11 +331,11 @@ export default function DonatePage() {
             ))}
           </div>
 
-          <div className="mx-auto max-w-5xl overflow-hidden rounded-xl border border-[#32115e]/10 bg-white card-shadow">
+          <div ref={stepPanelRef} className="mx-auto max-w-5xl scroll-mt-32 overflow-hidden rounded-xl border border-[#32115e]/10 bg-white card-shadow">
             {step === 1 && (
               <section className="p-6 sm:p-10">
                 <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#087bc1]">{progressLabel(1)}</p>
-                <h1 className={`${kn ? "kannada" : ""} mt-2 text-2xl font-bold text-[#32115e]`}>{t.selectFund}</h1>
+                <h1 tabIndex={-1} className={`${kn ? "kannada" : ""} mt-2 text-2xl font-bold text-[#32115e]`}>{t.selectFund}</h1>
                 <button onClick={next} className="mt-7 flex w-full items-start gap-4 rounded-lg border-2 border-[#f5c928] p-5 text-left">
                   <div className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[#32115e] text-[#f5c928]"><Landmark /></div>
                   <div>
@@ -299,7 +349,7 @@ export default function DonatePage() {
             {step === 2 && (
               <section className="p-6 sm:p-10">
                 <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#087bc1]">{progressLabel(2)}</p>
-                <h1 className={`${kn ? "kannada" : ""} mt-2 text-2xl font-bold text-[#32115e]`}>{t.donorDetails}</h1>
+                <h1 tabIndex={-1} className={`${kn ? "kannada" : ""} mt-2 text-2xl font-bold text-[#32115e]`}>{t.donorDetails}</h1>
                 <form className="mt-7 grid gap-5 md:grid-cols-2" noValidate onSubmit={(event) => {
                   event.preventDefault();
                   if (!donor.full_name.trim()) setError(t.fullNameRequired);
@@ -325,7 +375,7 @@ export default function DonatePage() {
             {step === 3 && (
               <section className="p-6 sm:p-10">
                 <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#087bc1]">{progressLabel(3)}</p>
-                <h1 className={`${kn ? "kannada" : ""} mt-2 text-2xl font-bold text-[#32115e]`}>{t.chooseAmount}</h1>
+                <h1 tabIndex={-1} className={`${kn ? "kannada" : ""} mt-2 text-2xl font-bold text-[#32115e]`}>{t.chooseAmount}</h1>
                 <div className="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   {categories.map(([name, nameKn, minimum, description, descriptionKn]) => (
                     <button key={name} onClick={() => { setCategory(name); setAmount(minimum.replace(/[₹,]/g, "")); }} className={`rounded-lg border p-5 text-left ${category === name ? "border-[#f5c928] bg-[#fffdf0]" : "border-[#32115e]/10"}`}>
@@ -342,7 +392,7 @@ export default function DonatePage() {
             {step === 4 && (
               <section className="p-6 sm:p-10">
                 <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#087bc1]">{progressLabel(4)}</p>
-                <h1 className={`${kn ? "kannada" : ""} mt-2 text-2xl font-bold text-[#32115e]`}>{t.declaration}</h1>
+                <h1 tabIndex={-1} className={`${kn ? "kannada" : ""} mt-2 text-2xl font-bold text-[#32115e]`}>{t.declaration}</h1>
                 <div className="mt-7 rounded-lg border border-[#32115e]/10 bg-[#faf9fc] p-6">
                   <p className={`${kn ? "kannada" : ""} leading-8 text-[#554a61]`}>{t.declarationText}</p>
                   <p className={`${kn ? "kannada" : ""} mt-5 text-sm font-semibold text-[#087bc1]`}>{t.dayEarnings}</p>
@@ -361,7 +411,7 @@ export default function DonatePage() {
             {step === 5 && !submitted && (
               <section className="p-6 sm:p-10">
                 <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#087bc1]">{progressLabel(5)} · {kn ? "ಕರ್ನಾಟಕ ಬ್ಯಾಂಕ್" : "Karnataka Bank"}</p>
-                <h1 className={`${kn ? "kannada" : ""} mt-2 text-2xl font-bold text-[#32115e]`}>{Number(amount) > 100000 ? t.bankTransfer : t.payUpi}</h1>
+                <h1 tabIndex={-1} className={`${kn ? "kannada" : ""} mt-2 text-2xl font-bold text-[#32115e]`}>{Number(amount) > 100000 ? t.bankTransfer : t.payUpi}</h1>
                 <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-[#f7f4fb] p-4">
                   <div><p className={`${kn ? "kannada" : ""} text-xs text-[#817688]`}>{t.donationRef}</p><p className="mt-1 font-bold text-[#32115e]">{donationId}</p></div>
                   <button onClick={copyDonationId} className={`flex items-center gap-2 rounded-md border border-[#32115e]/15 bg-white px-3 py-2 text-sm font-semibold text-[#32115e] ${kn ? "kannada" : ""}`}><Copy size={15} /> {t.copyId}</button>
@@ -370,7 +420,7 @@ export default function DonatePage() {
                   <div>
                     <p className={`${kn ? "kannada" : ""} text-sm leading-6 text-[#716777]`}>{Number(amount) > 100000
                       ? <>{t.bankInstructions.replace("DONATION_ID", donationId)}{kn && <> · <a className="font-semibold text-[#087bc1]" href="tel:+919448548165">94485 48165</a></>}</>
-                      : <>{t.qrInstructions.replace("AMOUNT", `₹${Number(amount).toLocaleString("en-IN")}`).replace("DONATION_ID", donationId)}</>}</p>
+                      : <>{t.qrInstructions.replace("AMOUNT", Number(amount).toLocaleString("en-IN")).replace("DONATION_ID", donationId)}</>}</p>
                     <div className="mt-5 rounded-lg border border-[#d7b33e]/50 bg-[#fffdf1] p-5">
                       <p className={`flex items-center gap-2 text-sm font-bold text-[#32115e] ${kn ? "kannada" : ""}`}><LockKeyhole size={16} /> {t.verifyPayee}</p>
                       <p className={`${kn ? "kannada" : ""} mt-2 text-sm leading-6 text-[#716777]`}>{Number(amount) > 100000 ? t.confirmBank : t.confirmedPayee}</p>
@@ -385,7 +435,7 @@ export default function DonatePage() {
                       </div>
                       <p className="mt-3 text-sm font-semibold text-[#32115e]">{kn ? "ಕರ್ನಾಟಕ ಬ್ಯಾಂಕ್ · UPI" : "Karnataka Bank · UPI"}</p>
                       <a href="upi://pay?pa=sgnbft%40kbl&pn=sri%20guru%20narasimha%20billion%20foundation%20trust&mc=8398&cu=INR" className={`mt-3 inline-flex h-11 items-center gap-2 rounded-md bg-[#087bc1] px-5 text-sm font-bold text-white ${kn ? "kannada" : ""}`}><Smartphone size={17} /> {kn ? "UPI ಆ್ಯಪ್ ತೆರೆಯಿರಿ" : "Open UPI app"}</a>
-                      <p className={`mt-3 text-left text-xs leading-5 text-[#817688] lg:hidden ${kn ? "kannada" : ""}`}>{t.mobilePaymentTip.replace("AMOUNT", `₹${Number(amount).toLocaleString("en-IN")}`)}</p>
+                      <p className={`mt-3 text-left text-xs leading-5 text-[#817688] lg:hidden ${kn ? "kannada" : ""}`}>{t.mobilePaymentTip.replace("AMOUNT", Number(amount).toLocaleString("en-IN"))}</p>
                     </> : <div className="mx-auto max-w-sm rounded-lg border border-[#f5c928] bg-[#fffdf1] p-7 text-left"><p className={`${kn ? "kannada" : ""} font-bold text-[#32115e]`}>{t.bankTransferRequired}</p><p className={`${kn ? "kannada" : ""} mt-2 text-sm leading-6 text-[#716777]`}>{t.contactTreasurer}</p></div>}
                   </div>
                 </div>
@@ -401,7 +451,7 @@ export default function DonatePage() {
             {step === 5 && submitted && (
               <section className="p-8 text-center sm:p-14">
                 <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-[#174b28]/10 text-[#174b28]"><CheckCircle2 size={34} /></div>
-                <h1 className={`${kn ? "kannada" : ""} mt-5 text-2xl font-bold text-[#32115e]`}>{t.paymentSubmitted}</h1>
+                <h1 tabIndex={-1} className={`${kn ? "kannada" : ""} mt-5 text-2xl font-bold text-[#32115e]`}>{t.paymentSubmitted}</h1>
                 <p className={`${kn ? "kannada" : ""} mx-auto mt-4 max-w-lg leading-7 text-[#62586a]`}>{t.pendingMessage}</p>
                 <div className="mx-auto mt-6 max-w-sm rounded-lg bg-[#f7f4fb] p-5"><p className={`${kn ? "kannada" : ""} text-xs text-[#817688]`}>{t.donationRef}</p><p className="mt-2 font-bold text-[#087bc1]">{donationId}</p><p className={`${kn ? "kannada" : ""} mt-2 text-xs text-[#817688]`}>{t.pendingStatus}</p></div>
               </section>
