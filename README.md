@@ -114,3 +114,7 @@ Configure managed database backups and test restores, restrict database network 
 - Production requires an explicit PostgreSQL URL, strong secrets, and HTTPS CORS origins.
 - Use only verified KBL credit records to approve UPI donations. The static QR does not send payment notifications to the portal.
 - No bank login credentials, UPI PINs, or OTPs belong in this application.
+
+## Admin panel
+
+The admin panel separates the manual verification queue from donation records. Records support donor/ID/mobile/UTR search, payment-status and date filters, and paginated results. Opening a donation shows its donor contact/location summary, fund/category, verification notes and actions, SMS delivery status, and admin activity. Approval still requires a submitted UTR, a matching bank-credit amount, an administrator note, and explicit bank-record confirmation. Donor data is not available through a CSV export.

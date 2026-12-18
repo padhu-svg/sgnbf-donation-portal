@@ -140,6 +140,94 @@ def test_admin_login_and_protected_dashboard():
     assert "verified_total" in dashboard.json()
 
 
+def test_admin_donation_filters_and_pagination():
+    donation_id, utr = create_donation()
+    try:
+        headers = {"Authorization": f"Bearer {admin_token()}"}
+        assert client.get("/api/admin/donations").status_code == 401
+        with SessionLocal() as db:
+            donation = db.scalar(select(Donation).where(Donation.public_id == donation_id))
+            created_date = donation.created_at.strftime("%Y-%m-%d")
+
+        response = client.get(
+            "/api/admin/donations",
+            headers=headers,
+            params={"search": utr, "status_filter": "PENDING", "limit": 1, "offset": 0},
+        )
+        assert response.status_code == 200
+        data = response.json()
+        assert data["total"] == 1
+        assert data["items"][0]["id"] == donation_id
+        assert data["items"][0]["utr"] == utr
+
+        filtered = client.get(
+            "/api/admin/donations",
+            headers=headers,
+            params=[
+                ("search", utr),
+                ("status_filter", "PENDING"),
+                ("status_filter", "UNDER_REVIEW"),
+                ("date_from", created_date),
+                ("date_to", created_date),
+            ],
+        )
+        assert filtered.status_code == 200
+        assert [item["id"] for item in filtered.json()["items"]] == [donation_id]
+
+        next_page = client.get(
+            "/api/admin/donations",
+            headers=headers,
+            params={"search": utr, "status_filter": "PENDING", "limit": 1, "offset": 1},
+        )
+        assert next_page.status_code == 200
+        assert next_page.json()["items"] == []
+
+        invalid_dates = client.get(
+            "/api/admin/donations",
+            headers=headers,
+            params={"date_from": "2026-02-02", "date_to": "2026-02-01"},
+        )
+        assert invalid_dates.status_code == 400
+    finally:
+        cleanup_donation(donation_id)
+
+
+def test_admin_donation_detail_includes_verification_and_sms_history():
+    donation_id, utr = create_donation()
+    try:
+        with SessionLocal() as db:
+            donation = db.scalar(select(Donation).where(Donation.public_id == donation_id))
+            db.add(SMSLog(
+                donation_id=donation.id,
+                status="FAILED",
+                message="SMS delivery test",
+                attempts=2,
+            ))
+            db.commit()
+
+        headers = {"Authorization": f"Bearer {admin_token()}"}
+        rejected = client.post(
+            f"/api/admin/donations/{donation_id}/verify",
+            headers=headers,
+            json={"action": "REJECT", "notes": "Could not match bank credit"},
+        )
+        assert rejected.status_code == 200
+
+        response = client.get(f"/api/admin/donations/{donation_id}", headers=headers)
+        assert response.status_code == 200
+        detail = response.json()
+        assert detail["donor"]["full_name"] == "Verification Test"
+        assert detail["status"] == "REJECTED"
+        assert detail["utr"] == utr
+        assert detail["verifications"][0]["action"] == "REJECT"
+        assert detail["sms_logs"][0]["status"] == "FAILED"
+        assert detail["sms_logs"][0]["attempts"] == 2
+        assert detail["audit_logs"]
+        assert client.get(f"/api/admin/donations/{donation_id}").status_code == 401
+    finally:
+        cleanup_donation(donation_id)
+
+
 def test_admin_cannot_approve_with_mismatched_bank_amount():
     donation_id, utr = create_donation()
     try:

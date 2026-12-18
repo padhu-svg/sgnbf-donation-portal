@@ -1,9 +1,9 @@
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
 import re
 import secrets
 
-from fastapi import Depends, FastAPI, HTTPException, Request, status
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from jose import JWTError, jwt
@@ -11,8 +11,8 @@ from passlib.context import CryptContext
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
-from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy import func, or_, select
+from sqlalchemy.orm import Session, joinedload
 import httpx
 
 from app.config import settings
@@ -237,11 +237,13 @@ def admin_dashboard(admin: AdminUser = Depends(current_admin), db: Session = Dep
     verified = db.scalar(select(func.coalesce(func.sum(Donation.amount), 0)).where(Donation.status == PaymentStatus.SUCCESSFUL))
     pending = db.scalar(select(func.count(Donation.id)).where(Donation.status.in_([PaymentStatus.PENDING, PaymentStatus.UNDER_REVIEW])))
     donor_count = db.scalar(select(func.count(Donor.id)))
+    donation_count = db.scalar(select(func.count(Donation.id)))
     recent = db.scalars(select(Donation).order_by(Donation.created_at.desc()).limit(10)).all()
     return {
         "verified_total": str(verified),
         "pending_count": pending,
         "donor_count": donor_count,
+        "donation_count": donation_count,
         "recent": [{
             "id": item.public_id,
             "amount": str(item.amount),
@@ -253,19 +255,130 @@ def admin_dashboard(admin: AdminUser = Depends(current_admin), db: Session = Dep
 
 
 @app.get("/api/admin/donations")
-def admin_donations(status_filter: PaymentStatus | None = None, admin: AdminUser = Depends(current_admin), db: Session = Depends(get_db)):
-    query = select(Donation).order_by(Donation.created_at.desc())
+def admin_donations(
+    status_filter: list[PaymentStatus] | None = Query(default=None),
+    search: str | None = Query(default=None, max_length=100),
+    date_from: date | None = None,
+    date_to: date | None = None,
+    limit: int = Query(default=25, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    admin: AdminUser = Depends(current_admin),
+    db: Session = Depends(get_db),
+):
+    if date_from and date_to and date_from > date_to:
+        raise HTTPException(400, "Start date must be on or before end date")
+
+    filters = []
     if status_filter:
-        query = query.where(Donation.status == status_filter)
-    return [{
-        "id": item.public_id,
-        "donor": item.donor.full_name,
-        "mobile": item.donor.mobile,
-        "amount": str(item.amount),
-        "utr": item.utr,
-        "status": item.status.value,
-        "created_at": utc_timestamp(item.created_at),
-    } for item in db.scalars(query).all()]
+        filters.append(Donation.status.in_(status_filter))
+    if search and search.strip():
+        term = f"%{search.strip()}%"
+        filters.append(or_(
+            Donation.public_id.ilike(term),
+            Donation.utr.ilike(term),
+            Donor.full_name.ilike(term),
+            Donor.mobile.ilike(term),
+        ))
+    if date_from:
+        filters.append(Donation.created_at >= datetime.combine(date_from, time.min, tzinfo=timezone.utc))
+    if date_to:
+        filters.append(Donation.created_at < datetime.combine(date_to + timedelta(days=1), time.min, tzinfo=timezone.utc))
+
+    query = select(Donation).join(Donor).options(
+        joinedload(Donation.donor),
+        joinedload(Donation.fund),
+        joinedload(Donation.category),
+    ).where(*filters).order_by(Donation.created_at.desc())
+    total = db.scalar(
+        select(func.count(Donation.id)).join(Donor).where(*filters)
+    ) or 0
+    items = db.scalars(query.limit(limit).offset(offset)).all()
+    return {
+        "items": [{
+            "id": item.public_id,
+            "donor": item.donor.full_name,
+            "mobile": item.donor.mobile,
+            "amount": str(item.amount),
+            "utr": item.utr,
+            "status": item.status.value,
+            "fund": item.fund.name_en,
+            "category": item.category.name_en if item.category else None,
+            "created_at": utc_timestamp(item.created_at),
+        } for item in items],
+        "total": total,
+        "limit": limit,
+        "offset": offset,
+    }
+
+
+@app.get("/api/admin/donations/{public_id}")
+def admin_donation_detail(
+    public_id: str,
+    admin: AdminUser = Depends(current_admin),
+    db: Session = Depends(get_db),
+):
+    donation = db.scalar(
+        select(Donation).options(
+            joinedload(Donation.donor),
+            joinedload(Donation.fund),
+            joinedload(Donation.category),
+        ).where(Donation.public_id == public_id)
+    )
+    if not donation:
+        raise HTTPException(404, "Donation not found")
+
+    verifications = db.scalars(
+        select(PaymentVerification)
+        .where(PaymentVerification.donation_id == donation.id)
+        .order_by(PaymentVerification.created_at.desc())
+    ).all()
+    sms_logs = db.scalars(
+        select(SMSLog)
+        .where(SMSLog.donation_id == donation.id)
+        .order_by(SMSLog.created_at.desc())
+    ).all()
+    audit_logs = db.scalars(
+        select(AdminAuditLog)
+        .where(AdminAuditLog.entity_type == "Donation", AdminAuditLog.entity_id == donation.id)
+        .order_by(AdminAuditLog.created_at.desc())
+    ).all()
+
+    return {
+        "id": donation.public_id,
+        "amount": str(donation.amount),
+        "status": donation.status.value,
+        "utr": donation.utr,
+        "bank_account": donation.bank_account,
+        "declaration_accepted": donation.declaration_accepted,
+        "created_at": utc_timestamp(donation.created_at),
+        "updated_at": utc_timestamp(donation.updated_at),
+        "fund": donation.fund.name_en,
+        "category": donation.category.name_en if donation.category else None,
+        "donor": {
+            "full_name": donation.donor.full_name,
+            "guardian_name": donation.donor.guardian_name,
+            "mobile": donation.donor.mobile,
+            "city": donation.donor.city,
+            "pin_code": donation.donor.pin_code,
+        },
+        "verifications": [{
+            "action": item.action,
+            "utr": item.utr,
+            "verified_amount": str(item.verified_amount) if item.verified_amount is not None else None,
+            "notes": item.notes,
+            "created_at": utc_timestamp(item.created_at),
+        } for item in verifications],
+        "sms_logs": [{
+            "status": item.status,
+            "attempts": item.attempts,
+            "created_at": utc_timestamp(item.created_at),
+            "updated_at": utc_timestamp(item.updated_at),
+        } for item in sms_logs],
+        "audit_logs": [{
+            "action": item.action,
+            "created_at": utc_timestamp(item.created_at),
+        } for item in audit_logs],
+    }
 
 
 @app.post("/api/admin/donations/{public_id}/verify")

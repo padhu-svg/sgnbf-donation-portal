@@ -86,6 +86,8 @@ class Donation(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
     donor: Mapped["Donor"] = relationship(back_populates="donations")
+    fund: Mapped["DonationFund"] = relationship("DonationFund")
+    category: Mapped["DonationCategory | None"] = relationship("DonationCategory")
     verifications: Mapped[list["PaymentVerification"]] = relationship(back_populates="donation")
     sms_logs: Mapped[list["SMSLog"]] = relationship(back_populates="donation")
 
