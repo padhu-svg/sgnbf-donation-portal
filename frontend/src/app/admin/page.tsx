@@ -18,7 +18,11 @@ import {
   XCircle,
 } from "lucide-react";
 
-const apiBase = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000";
+const apiBase = process.env.NEXT_PUBLIC_API_URL ?? (
+  process.env.NODE_ENV === "production"
+    ? "https://sgnbf-donation-portal.onrender.com"
+    : "http://127.0.0.1:8000"
+);
 type Section = "overview" | "verification" | "records";
 
 type Dashboard = {

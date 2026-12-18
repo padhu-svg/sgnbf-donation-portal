@@ -73,7 +73,7 @@ The frontend is deployed to Vercel, PostgreSQL is hosted on Supabase, and the Fa
    - `CORS_ORIGINS`: the exact HTTPS Vercel origin, without URL paths or trailing slash (set this after the first Vercel deployment)
    - Leave `SMS_ENABLED=false` until MSG91 sender ID, DLT template and credentials are configured.
 4. The Render start command runs `alembic upgrade head` before starting the API, so the first deployment initializes the Supabase schema. Keep this as a single backend instance while using startup migrations; if you later scale to multiple instances, move migrations to a one-time pre-deploy step.
-5. In Vercel, import the same repository and set the project root to `frontend`. Add `NEXT_PUBLIC_API_URL` with the deployed Render API origin, for example `https://sgnbf-api.onrender.com`.
+5. In Vercel, import the same repository and set the project root to `frontend`. The production frontend defaults to the Render API URL in its client configuration; set `NEXT_PUBLIC_API_URL` if deploying the API at a different origin.
 6. Update Render's `CORS_ORIGINS` to the final Vercel URL, then redeploy the backend. Add a custom domain later in Vercel and update CORS to that domain if you use one.
 
 The backend production settings require:

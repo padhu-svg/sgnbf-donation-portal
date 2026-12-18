@@ -7,7 +7,11 @@ import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { useLanguage } from "@/components/language-provider";
 
-const apiBase = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000";
+const apiBase = process.env.NEXT_PUBLIC_API_URL ?? (
+  process.env.NODE_ENV === "production"
+    ? "https://sgnbf-donation-portal.onrender.com"
+    : "http://127.0.0.1:8000"
+);
 const categories = [
   ["Regular", "ನಿಯಮಿತ", "₹365", "A yearly contribution", "ವಾರ್ಷಿಕ ಕೊಡುಗೆ"],
   ["Supporter", "ಬೆಂಬಲಿಗ", "₹5,000", "Support the foundation", "ನಿಧಿಗೆ ಬೆಂಬಲ ನೀಡಿ"],
