@@ -1,5 +1,7 @@
+import csv
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
+from io import StringIO
 import re
 import secrets
 
@@ -14,6 +16,7 @@ from slowapi.util import get_remote_address
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, joinedload
 import httpx
+from fastapi.responses import StreamingResponse
 
 from app.config import settings
 from app.database import Base, SessionLocal, engine, get_db
@@ -254,16 +257,11 @@ def admin_dashboard(admin: AdminUser = Depends(current_admin), db: Session = Dep
     }
 
 
-@app.get("/api/admin/donations")
-def admin_donations(
-    status_filter: list[PaymentStatus] | None = Query(default=None),
-    search: str | None = Query(default=None, max_length=100),
-    date_from: date | None = None,
-    date_to: date | None = None,
-    limit: int = Query(default=25, ge=1, le=100),
-    offset: int = Query(default=0, ge=0),
-    admin: AdminUser = Depends(current_admin),
-    db: Session = Depends(get_db),
+def admin_donation_filters(
+    status_filter: list[PaymentStatus] | None,
+    search: str | None,
+    date_from: date | None,
+    date_to: date | None,
 ):
     if date_from and date_to and date_from > date_to:
         raise HTTPException(400, "Start date must be on or before end date")
@@ -283,16 +281,63 @@ def admin_donations(
         filters.append(Donation.created_at >= datetime.combine(date_from, time.min, tzinfo=timezone.utc))
     if date_to:
         filters.append(Donation.created_at < datetime.combine(date_to + timedelta(days=1), time.min, tzinfo=timezone.utc))
+    return filters
 
-    query = select(Donation).join(Donor).options(
+
+def admin_donation_query(filters):
+    return select(Donation).join(Donor).options(
         joinedload(Donation.donor),
         joinedload(Donation.fund),
         joinedload(Donation.category),
     ).where(*filters).order_by(Donation.created_at.desc())
+
+
+def safe_csv_cell(value):
+    text = "" if value is None else str(value)
+    if text.lstrip("\ufeff \t\r\n").startswith(("=", "+", "-", "@")):
+        return "'" + text
+    return text
+
+
+def stream_donation_csv(filters):
+    output = StringIO(newline="")
+    writer = csv.writer(output)
+    writer.writerow(["Donation ID", "Created at", "Fund", "Category", "Amount", "Status", "UTR"])
+    yield output.getvalue()
+
+    with SessionLocal() as db:
+        rows = db.scalars(admin_donation_query(filters).execution_options(yield_per=500))
+        for donation in rows:
+            output.seek(0)
+            output.truncate(0)
+            writer.writerow([
+                safe_csv_cell(donation.public_id),
+                safe_csv_cell(utc_timestamp(donation.created_at)),
+                safe_csv_cell(donation.fund.name_en),
+                safe_csv_cell(donation.category.name_en if donation.category else None),
+                safe_csv_cell(donation.amount),
+                safe_csv_cell(donation.status.value),
+                safe_csv_cell(donation.utr),
+            ])
+            yield output.getvalue()
+
+
+@app.get("/api/admin/donations")
+def admin_donations(
+    status_filter: list[PaymentStatus] | None = Query(default=None),
+    search: str | None = Query(default=None, max_length=100),
+    date_from: date | None = None,
+    date_to: date | None = None,
+    limit: int = Query(default=25, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    admin: AdminUser = Depends(current_admin),
+    db: Session = Depends(get_db),
+):
+    filters = admin_donation_filters(status_filter, search, date_from, date_to)
     total = db.scalar(
         select(func.count(Donation.id)).join(Donor).where(*filters)
     ) or 0
-    items = db.scalars(query.limit(limit).offset(offset)).all()
+    items = db.scalars(admin_donation_query(filters).limit(limit).offset(offset)).all()
     return {
         "items": [{
             "id": item.public_id,
@@ -309,6 +354,26 @@ def admin_donations(
         "limit": limit,
         "offset": offset,
     }
+
+
+@app.get("/api/admin/donations/export")
+def admin_donation_export(
+    status_filter: list[PaymentStatus] | None = Query(default=None),
+    search: str | None = Query(default=None, max_length=100),
+    date_from: date | None = None,
+    date_to: date | None = None,
+    admin: AdminUser = Depends(current_admin),
+):
+    filters = admin_donation_filters(status_filter, search, date_from, date_to)
+    filename = f"donations-{date.today().isoformat()}.csv"
+    return StreamingResponse(
+        stream_donation_csv(filters),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-store",
+        },
+    )
 
 
 @app.get("/api/admin/donations/{public_id}")

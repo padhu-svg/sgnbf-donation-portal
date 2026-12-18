@@ -1,3 +1,5 @@
+import csv
+from io import StringIO
 import random
 
 import pytest
@@ -7,8 +9,8 @@ from sqlalchemy import select
 
 from app.config import Settings
 from app.database import SessionLocal
-from app.main import app
-from app.models import AdminAuditLog, Donation, Donor, PaymentVerification, SMSLog
+from app.main import app, create_token
+from app.models import AdminAuditLog, AdminUser, Donation, DonationFund, Donor, PaymentStatus, PaymentVerification, SMSLog
 
 client = TestClient(app)
 
@@ -190,6 +192,60 @@ def test_admin_donation_filters_and_pagination():
         assert invalid_dates.status_code == 400
     finally:
         cleanup_donation(donation_id)
+
+
+def test_admin_can_download_all_filtered_transactions_without_donor_details():
+    prefix = f"CSV{random.randint(10000000, 99999999)}"
+    donor = Donor(
+        full_name="CSV Export Private Donor",
+        mobile="9" + str(random.randint(100000000, 999999999)),
+        birth_year=1990,
+    )
+    donor_mobile = donor.mobile
+    donation_ids = [f"{prefix}{index:02d}" for index in range(26)]
+    with SessionLocal() as db:
+        fund = db.scalar(select(DonationFund).limit(1))
+        admin = db.scalar(select(AdminUser).where(AdminUser.email == "admin@sgnbftrust.org"))
+        assert admin is not None
+        token = create_token(admin.id)
+        db.add(donor)
+        db.flush()
+        donor_id = donor.id
+        db.add_all([
+            Donation(
+                public_id=donation_id,
+                donor_id=donor.id,
+                fund_id=fund.id,
+                amount="125.00",
+                status=PaymentStatus.PENDING,
+                declaration_accepted=True,
+                utr=f"{prefix}UTR{index:02d}",
+            )
+            for index, donation_id in enumerate(donation_ids)
+        ])
+        db.commit()
+
+    try:
+        assert client.get("/api/admin/donations/export").status_code == 401
+        response = client.get(
+            "/api/admin/donations/export",
+            headers={"Authorization": f"Bearer {token}"},
+            params={"search": prefix, "status_filter": "PENDING"},
+        )
+        assert response.status_code == 200
+        assert response.headers["content-type"].startswith("text/csv")
+        assert response.headers["content-disposition"].startswith("attachment;")
+        rows = list(csv.reader(StringIO(response.text)))
+        assert rows[0] == ["Donation ID", "Created at", "Fund", "Category", "Amount", "Status", "UTR"]
+        assert len(rows) == 27
+        assert {row[0] for row in rows[1:]} == set(donation_ids)
+        assert "CSV Export Private Donor" not in response.text
+        assert donor_mobile not in response.text
+    finally:
+        with SessionLocal() as db:
+            db.query(Donation).filter(Donation.public_id.in_(donation_ids)).delete(synchronize_session=False)
+            db.delete(db.get(Donor, donor_id))
+            db.commit()
 
 
 def test_admin_donation_detail_includes_verification_and_sms_history():

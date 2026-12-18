@@ -7,6 +7,7 @@ import {
   BarChart3,
   CheckCircle2,
   Clock3,
+  Download,
   FileText,
   Heart,
   IndianRupee,
@@ -115,6 +116,7 @@ export default function AdminPage() {
   const [pageError, setPageError] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [verificationNotes, setVerificationNotes] = useState<Record<string, string>>({});
   const [bankConfirmed, setBankConfirmed] = useState<Record<string, boolean>>({});
 
@@ -201,6 +203,41 @@ export default function AdminPage() {
     const timer = window.setTimeout(() => void loadData(token), search.trim() ? 250 : 0);
     return () => window.clearTimeout(timer);
   }, [token, section, currentPage, search, recordStatus, dateFrom, dateTo, loadData]);
+
+  async function downloadTransactions() {
+    setExporting(true);
+    setPageError("");
+    try {
+      const params = new URLSearchParams();
+      if (search.trim()) params.set("search", search.trim());
+      if (recordStatus !== "ALL") params.set("status_filter", recordStatus);
+      if (dateFrom) params.set("date_from", dateFrom);
+      if (dateTo) params.set("date_to", dateTo);
+      const response = await fetch(`${apiBase}/api/admin/donations/export?${params}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (response.status === 401) {
+        signOut();
+        throw new Error("Your session expired. Please sign in again.");
+      }
+      if (!response.ok) {
+        const result = await response.json().catch(() => null);
+        throw new Error(typeof result?.detail === "string" ? result.detail : "Could not download transactions.");
+      }
+      const objectUrl = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = "donations.csv";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    } catch (reason) {
+      setPageError(reason instanceof Error ? reason.message : "Could not download transactions.");
+    } finally {
+      setExporting(false);
+    }
+  }
 
   async function login(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -359,6 +396,7 @@ export default function AdminPage() {
                     <select value={recordStatus} onChange={(event) => { setRecordStatus(event.target.value); setCurrentPage(0); }} className="h-10 rounded-md border border-[#32115e]/10 bg-white px-3 text-sm text-[#554a61]"><option value="ALL">All statuses</option>{["INITIATED", "PENDING", "UNDER_REVIEW", "SUCCESSFUL", "REJECTED", "FAILED", "REFUNDED"].map((status) => <option key={status}>{status}</option>)}</select>
                     <label className="flex h-10 items-center gap-2 rounded-md border border-[#32115e]/10 bg-white px-3 text-xs text-[#817688]">From<input aria-label="Start date" type="date" value={dateFrom} max={dateTo || undefined} onChange={(event) => { setDateFrom(event.target.value); setCurrentPage(0); }} className="bg-transparent text-sm text-[#554a61]" /></label>
                     <label className="flex h-10 items-center gap-2 rounded-md border border-[#32115e]/10 bg-white px-3 text-xs text-[#817688]">To<input aria-label="End date" type="date" value={dateTo} min={dateFrom || undefined} onChange={(event) => { setDateTo(event.target.value); setCurrentPage(0); }} className="bg-transparent text-sm text-[#554a61]" /></label>
+                    <button disabled={exporting} onClick={() => void downloadTransactions()} className="flex h-10 items-center gap-2 rounded-md bg-[#32115e] px-3 text-sm font-semibold text-white disabled:opacity-50"><Download size={15} />{exporting ? "Preparing..." : "Download CSV"}</button>
                   </>
                 )}
               </div>
