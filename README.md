@@ -65,6 +65,7 @@ The frontend is deployed to Vercel, PostgreSQL is hosted on Supabase, and the Fa
 1. Create a Supabase project and copy its PostgreSQL connection URI from **Connect**. Use the Supavisor session-pooler URI if the direct database host is not reachable from Render. Change the URI scheme to `postgresql+psycopg://` and retain the SSL requirement.
 2. Push this repository to a private GitHub repository.
 3. In Render, create a Blueprint from that repository. Set the prompted variables:
+   - `PYTHON_VERSION=3.13.4` (matches the backend's tested Python runtime and pinned psycopg binary)
    - `DATABASE_URL`: the Supabase URI from step 1
    - `JWT_SECRET`: generate a unique random value of at least 32 characters, for example with `python -c "import secrets; print(secrets.token_urlsafe(48))"`
    - `ADMIN_EMAIL`: verified administrator email
