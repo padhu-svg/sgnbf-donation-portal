@@ -71,7 +71,7 @@ The frontend is deployed to Vercel, PostgreSQL is hosted on Supabase, and the Fa
    - `ADMIN_PASSWORD`: unique 20–72 byte password (bcrypt's maximum)
    - `CORS_ORIGINS`: the exact HTTPS Vercel origin, without URL paths or trailing slash (set this after the first Vercel deployment)
    - Leave `SMS_ENABLED=false` until MSG91 sender ID, DLT template and credentials are configured.
-4. Before serving traffic, run `alembic upgrade head` from the backend service root (`backend`) against the configured production database.
+4. The Render start command runs `alembic upgrade head` before starting the API, so the first deployment initializes the Supabase schema. Keep this as a single backend instance while using startup migrations; if you later scale to multiple instances, move migrations to a one-time pre-deploy step.
 5. In Vercel, import the same repository and set the project root to `frontend`. Add `NEXT_PUBLIC_API_URL` with the deployed Render API origin, for example `https://sgnbf-api.onrender.com`.
 6. Update Render's `CORS_ORIGINS` to the final Vercel URL, then redeploy the backend. Add a custom domain later in Vercel and update CORS to that domain if you use one.
 
@@ -85,7 +85,7 @@ For MSG91 notifications after manual approval, set `SMS_ENABLED=true`, `MSG91_AU
 
 Production configuration fails closed if SQLite, the development password/email, placeholder secrets, or non-HTTPS/wildcard CORS origins are supplied. API documentation is disabled in production.
 
-Run this before starting the production backend, from the backend directory:
+For other hosting providers, run this before starting the production backend, from the backend directory:
 
 ```powershell
 alembic upgrade head
