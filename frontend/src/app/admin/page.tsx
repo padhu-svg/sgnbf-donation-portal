@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import {
   ArrowUpRight,
   BadgeCheck,
@@ -313,7 +314,7 @@ export default function AdminPage() {
     return (
       <main className="grid min-h-screen place-items-center bg-[#32115e] px-5">
         <form onSubmit={login} className="w-full max-w-md rounded-xl bg-white p-8 card-shadow">
-          <div className="grid h-12 w-12 place-items-center rounded-full bg-[#32115e] font-bold text-[#f5c928]">SG</div>
+          <Image src="/trust-logo.png" alt="Sri Guru Narasimha Billion Foundation Trust logo" width={512} height={512} className="h-12 w-12 object-contain" />
           <h1 className="mt-5 text-2xl font-bold text-[#32115e]">Administrator login</h1>
           <p className="mt-2 text-sm text-[#817688]">Sign in with an administrator account configured on the backend.</p>
           <label className="mt-7 block text-sm font-semibold text-[#554a61]">Email
@@ -342,7 +343,7 @@ export default function AdminPage() {
       <aside className="hidden w-64 shrink-0 flex-col bg-[#32115e] text-white md:flex">
         <div className="border-b border-white/10 px-6 py-6">
           <div className="flex items-center gap-3">
-            <div className="grid h-10 w-10 place-items-center rounded-full border border-[#f5c928] font-bold text-[#f5c928]">SG</div>
+            <Image src="/trust-logo.png" alt="Sri Guru Narasimha Billion Foundation Trust logo" width={512} height={512} className="h-10 w-10 shrink-0 object-contain" />
             <div><p className="text-sm font-bold">SGNBF Trust</p><p className="mt-1 text-[11px] text-white/55">ADMINISTRATION</p></div>
           </div>
         </div>

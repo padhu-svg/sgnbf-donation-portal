@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { HeartHandshake, Languages, Menu, Phone, X } from "lucide-react";
 import { useState } from "react";
 import { useLanguage } from "@/components/language-provider";
@@ -31,7 +32,7 @@ export function SiteHeader() {
       </div>
       <div className="container-shell flex h-20 items-center justify-between">
         <Link href="/" className="flex max-w-[70%] items-center gap-3">
-          <div className="grid h-12 w-12 shrink-0 place-items-center rounded-full border-2 border-[#f5c928] bg-[#32115e] text-xl font-bold text-[#f5c928]">ನೃ</div>
+          <Image src="/trust-logo.png" alt="Sri Guru Narasimha Billion Foundation Trust logo" width={512} height={512} className="h-12 w-12 shrink-0 object-contain sm:h-14 sm:w-14" />
           <div className="leading-tight">
             <p className={`${language === "kn" ? "kannada" : ""} text-[12px] font-semibold text-[#32115e] sm:text-[14px]`}>{language === "kn" ? "ಶ್ರೀ ಗುರು ನರಸಿಂಹ ಬಿಲಿಯನ್ ಫೌಂಡೇಶನ್ ಟ್ರಸ್ಟ್" : "Sri Guru Narasimha Billion Foundation Trust"}</p>
             <p className="mt-1 text-[9px] font-semibold tracking-[0.12em] text-[#087bc1] sm:text-[11px]">{language === "kn" ? "ಶ್ರೀ ಗುರು ನರಸಿಂಹ ಬಿಲಿಯನ್ ಫೌಂಡೇಶನ್ ಟ್ರಸ್ಟ್ (ರಿ.)" : "SRI GURU NARASIMHA BILLION FOUNDATION TRUST (R.)"}</p>
